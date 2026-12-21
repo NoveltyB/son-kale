@@ -15,7 +15,7 @@ Karanlık fantastik, izometrik 3D bir kale savunma oyunu. Ortadaki kaleyi korurs
 | Zıpla | Boşluk | — |
 | İnşa menüsü | E | İnşa |
 
-Duvar kurarken ilk tık başlangıcı seçer, yürüdükçe duvar uzar, ikinci tık bitirir. Haritadaki variller, kasalar ve hazine sandıkları kırılınca altın verir.
+Duvar kurarken ilk tık başlangıcı seçer, yürüdükçe duvar uzar, ikinci tık bitirir. Haritadaki variller, kasalar ve hazine sandıkları kırılınca altın verir. Kamplardaki güçlü yaratıkları kesersen kalıcı bir güç seçersin. Mini haritaya dokununca (bilgisayarda M) büyük harita açılır.
 
 ## Dosyalar
 

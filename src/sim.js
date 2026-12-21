@@ -97,8 +97,8 @@ function newGame(){if(G)cleanup();genWorld();
  G={night:1,phase:'day',t:40,nt:0,gold:180,castle:{hp:1500,mx:1500,cd:0},kills:0,bosses:0,speed:1,paused:false,over:false,
   bn:{archer:1,wall:1,tax:0,mine:1,hdmg:1,hspd:1,trng:1,tdmg:1,cost:1,build:1,loot:1,thorns:0,vamp:0,crate:1,resp:1,crit:0,harm:1,spin:1,spind:1,kb:1,hhp:0},
   unl:{wall:1,archer:1,mine:1,brazier:1},blds:[],grid:new Array(GW*GH).fill(null),en:[],proj:[],timed:[],queue:[],plan:null,portals:[],dirty:true,dark:0,took:[],auto:true,hero:null};
- G.hero=makeHero();G.props=[];G.coins=[];spawnProps(30);flow();planNight();msg('Gündüz. Kaleyi hazırla, gece ölüler kalkacak.',4)}
-function cleanup(){for(const p of G.props||[]){scene.remove(p.vis);block[idx(p.x,p.z)]=0}for(const c of G.coins||[])scene.remove(c.m);for(const e of G.en){scene.remove(e.hold);scene.remove(e.bar)}scene.remove(G.hero.hold);scene.remove(G.hero.ring);for(const b of G.blds){scene.remove(b.vis);if(b.scaf)scene.remove(b.scaf);scene.remove(b.bar)}for(const p of G.proj)scene.remove(p.m);for(const p of G.portals)scene.remove(p);for(const f of FX)scene.remove(f.m);FX.length=0;if(ghost)scene.remove(ghost),ghost=null}
+ G.hero=makeHero();G.props=[];G.coins=[];G.camps=[];flow();makeCamps();spawnProps(30);planNight();msg('Gündüz. Kaleyi hazırla, gece ölüler kalkacak.',4)}
+function cleanup(){for(const c of G.camps||[])scene.remove(c.vis);for(const p of G.props||[]){scene.remove(p.vis);block[idx(p.x,p.z)]=0}for(const c of G.coins||[])scene.remove(c.m);for(const e of G.en){scene.remove(e.hold);scene.remove(e.bar)}scene.remove(G.hero.hold);scene.remove(G.hero.ring);for(const b of G.blds){scene.remove(b.vis);if(b.scaf)scene.remove(b.scaf);scene.remove(b.bar)}for(const p of G.proj)scene.remove(p.m);for(const p of G.portals)scene.remove(p);for(const f of FX)scene.remove(f.m);FX.length=0;if(ghost)scene.remove(ghost),ghost=null}
 
 /* ---------- şövalye ---------- */
 const RINGP=new THREE.Mesh(new THREE.RingGeometry(.36,.44,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xe0b050,transparent:true,opacity:.7,depthWrite:false}));
@@ -166,8 +166,12 @@ function hurtCastle(d){G.castle.hp-=d;G.castleHit=.2;if(G.castle.hp<=0&&!G.over)
 
 /* ---------- gece planı ---------- */
 const PORTG=new THREE.TorusGeometry(1.1,.12,8,28),PDISC=new THREE.CircleGeometry(1.05,28);
-function edgePoint(a){let x=CC.x,z=CC.z;const dx=Math.cos(a),dz=Math.sin(a);while(x>1.5&&z>1.5&&x<GW-1.5&&z<GH-1.5){x+=dx*.5;z+=dz*.5}
- for(let k=0;k<80;k++){const X=Math.floor(x),Z=Math.floor(z);if(inB(X,Z)&&block[idx(X,Z)]===0&&D[idx(X,Z)]<1e8)return{x:X+.5,z:Z+.5};x-=dx*.5;z-=dz*.5}return{x:CC.x,z:2}}
+/* geçit: kaleden en az PMIN uzakta, kampların dibinde değil */
+const PMIN=20;
+function portalOk(X,Z){const i=idx(X,Z);return inB(X,Z)&&block[i]===0&&D[i]<1e8&&d2(X+.5,Z+.5,CC.x,CC.z)>=PMIN&&!(G.camps||[]).some(c=>d2(c.x,c.z,X+.5,Z+.5)<5)}
+function edgePoint(a){for(let t=0;t<24;t++){const aa=a+(t%2?1:-1)*Math.ceil(t/2)*.12;let x=CC.x,z=CC.z;const dx=Math.cos(aa),dz=Math.sin(aa);while(x>1.5&&z>1.5&&x<GW-1.5&&z<GH-1.5){x+=dx*.5;z+=dz*.5}
+  for(let k=0;k<80;k++){const X=Math.floor(x),Z=Math.floor(z);if(d2(X+.5,Z+.5,CC.x,CC.z)<PMIN)break;if(portalOk(X,Z))return{x:X+.5,z:Z+.5};x-=dx*.5;z-=dz*.5}}
+ let best=null,bd=1e9;for(let Z=2;Z<GH-2;Z++)for(let X=2;X<GW-2;X++){if(!portalOk(X,Z))continue;const da=Math.abs(angD(Math.atan2(Z+.5-CC.z,X+.5-CC.x),a));if(da<bd){bd=da;best={x:X+.5,z:Z+.5}}}return best||{x:CC.x,z:2}}
 function planNight(){for(const p of G.portals)scene.remove(p);G.portals=[];const n=G.night,nd=Math.min(4,1+Math.floor((n+1)/3)),base=Math.random()*6.28,dirs=[];
  for(let i=0;i<nd;i++)dirs.push(base+i*(6.283/nd)+rnd(-.4,.4));
  G.plan={pts:dirs.map(a=>edgePoint(a)),boss:n%5===0};
@@ -180,19 +184,20 @@ function buildQueue(){const n=G.night,P=G.plan.pts,types=Object.keys(ET).filter(
 function startNight(){G.phase='night';G.nt=0;buildQueue();msg(G.plan.boss?'Gece çöktü. Bu gece bir boss kalkıyor!':'Gece çöktü. Ölüler topraktan kalkıyor.',3);sfx('horn')}
 function dawn(){G.phase='day';G.t=40;G.night++;let inc=40+G.bn.tax;for(const b of G.blds)if(b.t==='mine'&&b.done)inc+=Math.round(BT.mine.gold*Math.pow(1.6,b.lv-1)*G.bn.mine);G.gold+=inc;
  const h=G.hero;if(!h.dead)h.hp=Math.min(h.mx,h.hp+h.mx*.5);G.castle.hp=Math.min(G.castle.mx,G.castle.hp+G.castle.mx*.05);
- spawnProps(Math.min(10,30-G.props.length));msg(`Şafak söktü. ${inc} altın geldi.`,3);sfx('dawn');planNight();openBoons()}
+ spawnProps(Math.min(10,30-G.props.length));campsDawn();msg(`Şafak söktü. ${inc} altın geldi.`,3);sfx('dawn');planNight();openBoons()}
 
 /* ---------- düşmanlar ---------- */
-function spawnE(k,x,z,boss){const def=boss||ET[k],m=boss?.55+.45*hpMul(G.night):hpMul(G.night);
+function spawnE(k,x,z,boss,o){const def=boss||(o&&o.def)||ET[k],m=(boss?.55+.45*hpMul(G.night):hpMul(G.night))*(o&&o.hm||1);
  const c=makeChar(def.m,def.s,CLIPS.s,{w:def.w,wl:def.wl,tint:def.tint,glow:def.glow});
  const e={k,def,...c,x,z,hp:def.hp*m,mx:def.hp*m,dmg:(def.dmg||0)*(1+.08*(G.night-1)),cd:rnd(.5,1.5),r:def.r,slowT:0,slow:0,stun:0,boss:!!boss,ox:rnd(-.25,.25),oz:rnd(-.25,.25),vx:0,vz:1,face:rnd(0,6),kbx:0,kbz:0,stag:0,atkT:-1,flash:0,rise:1.6,st:6,dead:false,dt:0};
  {const nx=x+rnd(-.45,.45),nz=z+rnd(-.45,.45),X=Math.floor(nx),Z=Math.floor(nz);if(inB(X,Z)&&block[idx(X,Z)]===0&&!G.grid[idx(X,Z)]){e.x=nx;e.z=nz}}
+ if(o&&o.camp){e.camp=o.camp;e.hx=e.x;e.hz=e.z}
  e.hold.position.set(e.x,0,e.z);scene.add(e.hold);e.bar=mkBar(boss?1.8:.6,'r');
  e.an.play('Spawn_Ground_Skeletons',{once:true,ts:2.2});burst(e.x,.1,e.z,0x6a5a4a,8,1.2,.6,.8);
  G.en.push(e);if(boss){G.bossE=e;msg(`${boss.n} kalktı!`,3);sfx('boss');shake(.25)}return e}
 function hitE(e,d,o={}){if(e.dead)return;d=Math.max(d*.3,d-(e.def.armor||0));e.hp-=d;e.flash=.12;
  if(o.hero&&G.bn.vamp){const h=G.hero;h.hp=Math.min(h.mx,h.hp+d*G.bn.vamp)}
- if(o.kb){const res=e.boss?.12:e.k==='brute'||e.k==='warrior'?.55:1;e.kbx+=o.kx*o.kb*res;e.kbz+=o.kz*o.kb*res;if(!e.boss&&e.rise<=0){e.stag=Math.max(e.stag,.28*res);e.atkT=-1;e.an.play(Math.random()<.5?'Hit_A':'Hit_B',{once:true,fade:.04,ts:1.6,restart:true})}}
+ if(o.kb){const lead=e.def===CLEAD||e.def===CLORD,res=e.boss?.12:lead?.15:e.k==='brute'||e.k==='warrior'?.55:1;e.kbx+=o.kx*o.kb*res;e.kbz+=o.kz*o.kb*res;if(!e.boss&&!lead&&e.rise<=0&&!(e.camp&&Math.random()<.65)){e.stag=Math.max(e.stag,.28*res);e.atkT=-1;e.an.play(Math.random()<.5?'Hit_A':'Hit_B',{once:true,fade:.04,ts:1.6,restart:true})}}
  if(o.hero){burst(e.x,.7,e.z,0xffffff,4,2.5,.25,1.5);burst(e.x,.7,e.z,0xc8b890,4,2,.4);chips(e.x,.7,e.z,2)}
  floatTxt(Math.round(d),e.x+rnd(-.2,.2),e.boss?2.4:1.3,e.z,o.crit?'c':o.hero?'w':'s');
  if(e.hp<=0)killE(e)}
@@ -200,7 +205,7 @@ function killE(e){if(e.dead)return;e.dead=true;e.dt=0;G.kills++;const g=Math.rou
  chips(e.x,.8,e.z,e.boss?16:6);burst(e.x,.6,e.z,0xc8b890,e.boss?30:8,2.5,.6);if(e.def.glow)burst(e.x,.6,e.z,e.def.glow,14,2,.6);if(g>=4||e.boss)floatTxt('+'+g,e.x,1.7,e.z,'g');
  e.an.play('Death_C_Skeletons',{once:true,fade:.05,ts:1.3});scene.remove(e.bar);sfx('bones');
  const h=G.hero;if(h&&!h.dead){h.xp+=e.def.cost||10;if(h.xp>=10+h.lvl*8){h.xp=0;h.lvl++;h.mx=(HERO.hp+G.bn.hhp)*(1+.08*(h.lvl-1));h.hp=h.mx;floatTxt('Seviye '+h.lvl,h.x,1.8,h.z,'y');ring(h.x,h.z,1.5,0xffd060,.6);sfx('lvl')}}
- if(e.def.boom)boom(e);if(e.boss)bossDown(e)}
+ if(e.def.boom)boom(e);if(e.boss)bossDown(e);if(e.camp)campKill(e)}
 function boom(e){ring(e.x,e.z,1.8,0x90ff40,.5);burst(e.x,.4,e.z,0x90ff40,28,3.5,.7);shake(.2);const R=1.8,d=(e.def.boom||60)*(1+.05*(G.night-1));for(const b of G.blds.slice())if(d2(e.x,e.z,b.x+.5,b.z+.5)<R)hurtBld(b,d);if(d2(e.x,e.z,G.hero.x,G.hero.z)<R)hurtHero(d*.5);if(castleDist(e.x,e.z)<R)hurtCastle(d);sfx('boom')}
 function bossDown(e){G.bosses++;G.bossE=null;G.gold+=150;hitstop(.25);shake(.35);banner(`${e.def.n} yenildi`,'Ganimetini seç.');later(1.6,()=>openBoons(true))}
 const castleDist=(x,z)=>Math.max(0,Math.max(Math.abs(x-CC.x),Math.abs(z-CC.z))-CH);
@@ -230,6 +235,7 @@ function eUpd(e,dt){e.moving=0;if(e.flash>0)e.flash-=dt;
   if(!e.struck&&e.atkT>=e.atkDur*def.hit){e.struck=true;eStrike(e);if(e.dead)return}if(e.atkT>=e.atkDur){e.atkT=-1;e.struck=false}return}
  if(def.heal){e.ht=(e.ht||2)-dt;if(e.ht<=0){e.ht=3;let any=0;for(const o of G.en)if(o!==e&&!o.dead&&o.hp<o.mx&&d2(o.x,o.z,e.x,e.z)<3.2){o.hp=Math.min(o.mx,o.hp+def.heal*hpMul(G.night));any=1}if(any)ring(e.x,e.z,3.2,0x60e0ff,.6)}}
  if(def.summon){e.st-=dt;if(e.st<=0){e.st=9;for(let i=0;i<3;i++)spawnE(def.summon,e.x+rnd(-1.2,1.2),e.z+rnd(-1.2,1.2));ring(e.x,e.z,2,def.glow||0x40e0ff,.6);e.an.play('Spellcast_Summon',{once:true,ts:2});e.stag=.8;return}}
+ if(e.camp){campAI(e,dt,sp);return}
  const h=G.hero,hd=h.dead?99:d2(e.x,e.z,h.x,h.z);
  if(def.rng){let tg=null,td=def.rng;if(hd<td){tg='h';td=hd}const cd=castleDist(e.x,e.z);if(cd<td){tg='c';td=cd}for(const b of G.blds){const d=d2(e.x,e.z,b.x+.5,b.z+.5)-.4;if(d<td){td=d;tg=b}}
   if(tg){const tx=tg==='h'?h.x:tg==='c'?CC.x:tg.x+.5,tz=tg==='h'?h.z:tg==='c'?CC.z:tg.z+.5;e.face+=angD(Math.atan2(tx-e.x,tz-e.z),e.face)*Math.min(1,dt*8);eAttack(e,tg);if(e.atkT<0)e.an.play('Idle_Combat');return}}
@@ -282,7 +288,7 @@ const inp={x:0,z:0,atk:false,atkP:false,dodge:false,ab:false,jump:false,aim:null
 /* ---------- kırılabilir variller, sandıklar, hazineler ---------- */
 const PT={barrel:{a:'d_barrel_large',s:.36,hp:1,g:[5,12],w:6,c:0x7a4a28},crate:{a:'d_crates_stacked',s:.33,hp:2,g:[9,18],w:3,c:0x8a6a40},chest:{a:'d_chest_gold',s:.4,hp:3,g:[35,60],w:1,c:0xc8a040}};
 function spawnProps(n){for(let k=0,tries=0;k<n&&tries<n*40;tries++){const x=ri(3,GW-4),z=ri(3,GH-4),i=idx(x,z);if(block[i]!==0||G.grid[i]||d2(x+.5,z+.5,CC.x,CC.z)<5||d2(x+.5,z+.5,G.hero.x,G.hero.z)<2)continue;
-  if(G.plan&&G.plan.pts.some(p=>d2(p.x,p.z,x+.5,z+.5)<2.5))continue;
+  if(G.plan&&G.plan.pts.some(p=>d2(p.x,p.z,x+.5,z+.5)<2.5))continue;if(G.camps.some(c=>d2(c.x,c.z,x+.5,z+.5)<3.5))continue;
   let r=Math.random()*10,t='barrel';if(r<1)t='chest';else if(r<4)t='crate';const T=PT[t];
   const vis=prop(T.a,T.s,x+.5,0,z+.5,Math.random()*6.28);if(t==='chest'){const gl=glowSp(0xffc040,2.2);gl.position.y=1.4;vis.add(gl)}scene.add(vis);block[i]=3;G.props.push({t,x,z,hp:T.hp,vis,shk:0});k++}}
 function hitPropsArc(x,z,face,r,arc){let n=0;for(const p of G.props.slice()){const px=p.x+.5,pz=p.z+.5,d=d2(x,z,px,pz);if(d>r+.35)continue;if(arc<6.2&&Math.abs(angD(Math.atan2(px-x,pz-z),face))>arc/2&&d>.8)continue;hitProp(p);n++}return n}
@@ -297,12 +303,39 @@ function coinUpd(dt){const h=G.hero;for(let i=G.coins.length-1;i>=0;i--){const c
   else{const dx=h.x-c.x,dz=h.z-c.z,dy=.7-c.y,d=Math.hypot(dx,dz,dy),sp=4+c.t*10;if(d<.25||h.dead){G.gold+=c.v;G.coins.splice(i,1);scene.remove(c.m);sfx('coin',.6);if(!h.dead)floatTxt('+'+c.v,h.x,1.5,h.z,'g');continue}c.x+=dx/d*Math.min(d,sp*dt);c.y+=dy/d*Math.min(d,sp*dt);c.z+=dz/d*Math.min(d,sp*dt)}
   c.m.position.set(c.x,c.y,c.z);c.m.rotation.y+=dt*8}
  if(!META.tutP&&!h.dead)for(const p of G.props)if(d2(h.x,h.z,p.x+.5,p.z+.5)<2.2){META.tutP=1;saveMeta();msg('Varil ve sandıkları kır, içinden altın çıkar. Altın sandıklar hazine dolu.',4);break}}
+/* ---------- kamplar: zor yaratıklar, temizleyince kalıcı güç ---------- */
+const CAMPN=['Kemik Ocağı','Çürük Höyük','Kara Sunak','Kemik Lordunun Kampı'];
+const CLEAD={...ET.warrior,n:'Kamp reisi',s:.6,hp:ET.warrior.hp*3.2,dmg:ET.warrior.dmg*1.5,armor:6,glow:0xff4020,r:.45,cost:12};
+const CLORD={...ET.brute,n:'Kemik Lordu',s:.78,hp:ET.brute.hp*4,dmg:ET.brute.dmg*1.35,armor:5,glow:0xb040ff,r:.55,slam:2,cost:20,atk:'2H_Melee_Attack_Chop'};
+function campVis(elite){const g=new THREE.Group(),disc=new THREE.Mesh(new THREE.CircleGeometry(2.7,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:elite?0x2a0a30:0x2a0c08,transparent:true,opacity:.55,depthWrite:false}));disc.position.y=.02;g.add(disc);
+ g.add(prop('d_torch_lit',1.7,0,0,0));const fl=glowSp(elite?0xb050ff:0xff5020,2.6);fl.position.y=1.1;g.add(fl);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;g.add(prop(elite?'d_banner_patternA_red':'d_banner_red',.3,Math.cos(a)*2.3,0,Math.sin(a)*2.3,-a+Math.PI/2))}
+ for(let i=0;i<3;i++){const a=i*2.1+1.2;g.add(prop(i%2?'d_rubble_half':'d_sword_shield_broken',i%2?.2:.4,Math.cos(a)*1.6,i%2?0:.25,Math.sin(a)*1.6,a))}
+ g.traverse(o=>{if(o.isMesh&&o!==disc){o.castShadow=true}});g.userData={fl};return g}
+function makeCamps(){G.camps=[];const base=Math.random()*6.28;for(let i=0;i<4;i++){const a=base+i*Math.PI/2+rnd(-.35,.35),r=i===3?rnd(18,22):rnd(13,18);let spot=null;
+  for(let t=0;t<300&&!spot;t++){const w=1+t/100,aa=a+rnd(-.3,.3)*w,rr=r+rnd(-2,2)*w,X=Math.floor(CC.x+Math.cos(aa)*rr),Z=Math.floor(CC.z+Math.sin(aa)*rr);if(X<4||Z<4||X>GW-5||Z>GH-5)continue;let free=0;for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const j=idx(X+dx,Z+dz);if(block[j]===0&&D[j]<1e8)free++}if(free>=(t<200?19:15)&&!G.camps.some(o=>d2(o.x,o.z,X+.5,Z+.5)<9))spot={x:X+.5,z:Z+.5}}
+  if(!spot)continue;const c={n:CAMPN[i],x:spot.x,z:spot.z,elite:i===3,state:'live',back:0,aggro:false,calm:0,vis:campVis(i===3)};c.vis.position.set(c.x,0,c.z);scene.add(c.vis);G.camps.push(c);fillCamp(c)}}
+function fillCamp(c){const L=c.elite?[[CLORD,'brute'],[null,'warrior'],[null,'warrior'],[null,'mage'],[null,'archer'],[null,'rogue']]:[[CLEAD,'warrior'],[null,'warrior'],[null,'warrior'],[null,'archer'],[null,'rogue']];
+ L.forEach(([def,k],i)=>{const a=i?i*6.28/(L.length-1):0,r=i?1.5:0;const e=spawnE(k,c.x+Math.cos(a)*r,c.z+Math.sin(a)*r,null,{def,hm:c.elite?2.8:2.2,camp:c});e.face=rnd(0,6)})
+ c.state='live';c.aggro=false;c.vis.userData.fl.visible=true}
+function campAI(e,dt,sp){const c=e.camp,h=G.hero,hd=h.dead?99:d2(e.x,e.z,h.x,h.z),inCamp=!h.dead&&d2(h.x,h.z,c.x,c.z)<(c.aggro?10:6.5);
+ if(inCamp){if(!c.aggro){c.aggro=true;sfx('horn')}c.calm=0;const reach=e.def.rng||e.r+(e.def.slam?1:.7);
+  if(hd<reach){e.face+=angD(Math.atan2(h.x-e.x,h.z-e.z),e.face)*Math.min(1,dt*8);eAttack(e,'h');if(e.atkT<0)e.an.play('Idle_Combat');return}
+  moveE(e,h.x,h.z,sp*1.15,dt);walkAnim(e,sp);return}
+ if(c.aggro){c.calm+=dt;if(c.calm>3)c.aggro=false}
+ const dh=d2(e.x,e.z,e.hx,e.hz);if(dh>.35){moveE(e,e.hx,e.hz,sp,dt);walkAnim(e,sp)}else e.an.play('Idle_Combat');
+ if(!c.aggro)e.hp=Math.min(e.mx,e.hp+e.mx*.12*dt)}
+function campKill(e){const c=e.camp;if(G.en.some(o=>o.camp===c&&!o.dead))return;c.state='clear';c.back=G.night+3;c.aggro=false;c.vis.userData.fl.visible=false;
+ const g=c.elite?150:80;G.gold+=g;hitstop(.2);shake(.25);ring(c.x,c.z,3,0xffd060,.8);burst(c.x,.6,c.z,0xffd060,30,3,.8);
+ banner(`${c.n} temizlendi`,`+${g} altın. ${c.elite?'Nadir':'Kalıcı'} bir güç seç.`);later(1.4,()=>openBoons(c.elite,c.n))}
+function campsDawn(){for(const c of G.camps)if(c.state==='clear'&&G.night>=c.back){fillCamp(c);msg(`${c.n} yeniden doldu, yaratıkları daha güçlü.`,3)}}
+function campHint(){if(META.tutC)return;const h=G.hero;for(const c of G.camps)if(c.state==='live'&&d2(h.x,h.z,c.x,c.z)<10){META.tutC=1;saveMeta();msg(`${c.n}: içindeki yaratıkları kesersen kalıcı bir güç kazanırsın. Kolay değil.`,5);break}}
 function step(dt){if(G.dirty)flow();
  if(G.phase==='day'){G.t-=dt;if(G.t<=0)startNight()}
- else{G.nt+=dt;while(G.queue.length&&G.queue[0].t<=G.nt){const q=G.queue.shift(),p=G.plan.pts[q.p]||G.plan.pts[0];spawnE(q.k,p.x,p.z,q.boss)}if(!G.queue.length&&!G.en.some(e=>!e.dead)&&G.nt>8){dawn();return}}
+ else{G.nt+=dt;while(G.queue.length&&G.queue[0].t<=G.nt){const q=G.queue.shift(),p=G.plan.pts[q.p]||G.plan.pts[0];spawnE(q.k,p.x,p.z,q.boss)}if(!G.queue.length&&!G.en.some(e=>!e.dead&&!e.camp)&&G.nt>8){dawn();return}}
  G.dark+=((G.phase==='night'?1:G.t<6?.5:0)-G.dark)*Math.min(1,dt*.8);
  for(let i=G.timed.length-1;i>=0;i--){const t=G.timed[i];t.t-=dt;if(t.t<=0){G.timed.splice(i,1);t.f()}}
- heroUpd(G.hero,dt);coinUpd(dt);
+ heroUpd(G.hero,dt);coinUpd(dt);campHint();
  for(const e of G.en)eUpd(e,dt);sepE();
  for(const b of G.blds.slice())towerUpd(b,dt);castleUpd(dt);projUpd(dt);
  for(let i=G.en.length-1;i>=0;i--){const e=G.en[i];if(!e.dead&&e.hp<=0)killE(e);if(e.dead&&e.dt>3.2){scene.remove(e.hold);G.en.splice(i,1)}}}

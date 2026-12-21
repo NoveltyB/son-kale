@@ -41,13 +41,22 @@ function portrait(canvas,o,locked){if(!PR){PR=new THREE.WebGLRenderer({antialias
 /* ---------- mini harita ---------- */
 let miniBase=null;
 function buildMini(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#2a2a26';g.fillRect(0,0,128,128);const s=2;for(let z=0;z<GH;z++)for(let x=0;x<GW;x++){if(block[idx(x,z)]===1){g.fillStyle='#151814';g.fillRect(x*s,z*s,s,s)}}g.fillStyle='#8a7060';g.fillRect(31*s,31*s,3*s,3*s);miniBase=c}
-function drawMini(){const c=$('mini'),g=c.getContext('2d');if(!miniBase)return;g.drawImage(miniBase,0,0);const s=2;
- for(const p of G.props){g.fillStyle=p.t==='chest'?'#ffd040':'#8a6a40';g.fillRect(p.x*s,p.z*s,s,s)}
+function drawMap(c,big){const g=c.getContext('2d'),s=c.width/GW;if(!miniBase)return;g.imageSmoothingEnabled=false;g.drawImage(miniBase,0,0,c.width,c.height);const R=big?2.5:1;
+ for(const p of G.props){g.fillStyle=p.t==='chest'?'#ffd040':'#8a6a40';const k=p.t==='chest'?(big?3:1):1;g.fillRect(p.x*s-(k-1)*s/2,p.z*s-(k-1)*s/2,s*k,s*k)}
  for(const b of G.blds){g.fillStyle=b.done?'#c0a070':'#6a5a40';g.fillRect(b.x*s,b.z*s,s,s)}
- if(G.plan)for(const p of G.plan.pts){g.fillStyle=G.phase==='night'?'#c060ff':'#8a40c0';g.beginPath();g.arc(p.x*s,p.z*s,4,0,7);g.fill()}
- g.fillStyle='#ff3030';for(const e of G.en)if(!e.dead)g.fillRect(e.x*s-1,e.z*s-1,e.boss?5:2,e.boss?5:2);
- const h=G.hero;if(!h.dead){g.fillStyle='#ffd060';g.fillRect(h.x*s-2,h.z*s-2,4,4)}
- g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1;g.beginPath();g.arc(camT.x*s,camT.z*s,VIEW*2.2,0,7);g.stroke()}
+ for(const cp of G.camps){const live=cp.state==='live';g.fillStyle=live?(cp.elite?'#ff9020':'#e03020'):'#555';g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.arc(cp.x*s,cp.z*s,(big?20:4)*(cp.elite?1.3:1),0,7);g.fill();g.stroke()}
+ if(G.plan)for(const p of G.plan.pts){g.fillStyle=G.phase==='night'?'#c060ff':'#8a40c0';g.beginPath();g.arc(p.x*s,p.z*s,big?16:4,0,7);g.fill()}
+ g.fillStyle='#ff3030';for(const e of G.en)if(!e.dead&&!e.camp){const k=(e.boss?5:2)*(big?3:1);g.fillRect(e.x*s-k/2,e.z*s-k/2,k,k)}
+ const h=G.hero;if(!h.dead){g.fillStyle='#ffffff';g.strokeStyle='#000';g.lineWidth=big?3:1;g.beginPath();g.arc(h.x*s,h.z*s,big?15:2.5,0,7);g.fill();g.stroke()}
+ if(!big){g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1;g.beginPath();g.arc(camT.x*s,camT.z*s,VIEW*2.2,0,7);g.stroke()}}
+function drawMini(){drawMap($('mini'),false)}
+/* büyük harita: mini haritaya dokununca açılır, oyun durur */
+let bigOpen=false,bigWasPaused=false;
+function openBig(){if(!G||G.over||bigOpen)return;bigOpen=true;bigWasPaused=G.paused;G.paused=true;closeBuild();drawMap($('bigc'),true);$('big').classList.remove('hide');sfx('ui')}
+function closeBig(){if(!bigOpen)return;bigOpen=false;$('big').classList.add('hide');if(G&&!bigWasPaused)G.paused=false}
+$('mini').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();openBig()});
+$('big').addEventListener('pointerdown',e=>{e.preventDefault();closeBig()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='m'||k==='tab'){e.preventDefault();bigOpen?closeBig():openBig()}else if(k==='escape'&&bigOpen){closeBig();e.stopImmediatePropagation()}},true);
 
 /* ---------- kontroller ---------- */
 const keys={};
@@ -113,11 +122,11 @@ function confirmPlace(){if(!placing||G.hero.dead)return;
  const [x,z]=ghostTile(),c=costOf(placing);if(!canPlace(x,z)){msg('Buraya kurulmaz.',1.2);return}if(G.gold<c){msg(`Yetmiyor: ${c} altın gerekiyor.`,1.5);return}G.gold-=c;placeSite(placing,x,z);sfx('hammer');endPlace();msg('İskele kuruldu. Yanında dur, şövalye inşa etsin.',2.5)}
 
 /* ---------- lütuf seçimi ---------- */
-function openBoons(rare){G.paused=true;let ch=[];
+function openBoons(rare,src){G.paused=true;let ch=[];
  if(rare){const pool=RARE.filter(b=>!G.took.includes(b.k));ch=pool.sort(()=>Math.random()-.5).slice(0,3)}
  else{const pool=BOONS.filter(b=>!(b.ok&&!b.ok())),w=b=>b.w||1;for(let k=0;k<3&&pool.length;k++){let s=pool.reduce((a,b)=>a+w(b),0),r=Math.random()*s,i=0;for(;i<pool.length;i++){r-=w(pool[i]);if(r<=0)break}ch.push(pool.splice(Math.min(i,pool.length-1),1)[0])}}
  if(!ch.length){G.paused=false;return}
- ov(`<h2>${rare?'Boss ganimeti':G.night+'. gün'}</h2><p class="sub">${rare?'Nadir bir güç seç.':'Gece atlatıldı. Bir lütuf seç.'}</p><div class="boons${rare?' rare':''}">${ch.map((b,i)=>`<button data-i="${i}"><b>${b.n}</b><span>${b.d}</span></button>`).join('')}</div>`);
+ ov(`<h2>${src||(rare?'Boss ganimeti':G.night+'. gün')}</h2><p class="sub">${src?(rare?'Kamp temizlendi. Nadir bir güç seç.':'Kamp temizlendi. Kalıcı bir güç seç.'):rare?'Nadir bir güç seç.':'Gece atlatıldı. Bir lütuf seç.'}</p><div class="boons${rare?' rare':''}">${ch.map((b,i)=>`<button data-i="${i}"><b>${b.n}</b><span>${b.d}</span></button>`).join('')}</div>`);
  $('ovb').querySelectorAll('.boons button').forEach(el=>el.onclick=()=>{const b=ch[+el.dataset.i];b.f();G.took.push(b.k);sfx('ui');closeOv();G.paused=false})}
 function ov(h){$('ovb').innerHTML=h;$('ov').classList.remove('hide')}
 function closeOv(){$('ov').classList.add('hide')}
@@ -144,7 +153,7 @@ function hud(dt){hudT-=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('on
  $('chp').style.width=Math.max(0,G.castle.hp/G.castle.mx*100)+'%';$('chpt').textContent=`${Math.max(0,Math.ceil(G.castle.hp))} / ${G.castle.mx}`;
  $('gold').textContent=G.gold;
  $('hhp').style.width=(h.dead?0:h.hp/h.mx*100)+'%';$('hlv').textContent=h.dead?`Kalkıyor: ${Math.ceil(h.rt)} sn`:`${h.lvl}. seviye`;
- if(G.phase==='day'){$('pico').className='sun';$('ptxt').textContent=`${G.night}. gün · gece ${Math.ceil(G.t)} sn sonra`;document.body.classList.toggle('dusk',G.t<10)}else{$('pico').className='moon';const left=G.queue.length+G.en.filter(e=>!e.dead).length;$('ptxt').textContent=`${G.night}. gece · ${left} iskelet`;document.body.classList.remove('dusk')}
+ if(G.phase==='day'){$('pico').className='sun';$('ptxt').textContent=`${G.night}. gün · gece ${Math.ceil(G.t)} sn sonra`;document.body.classList.toggle('dusk',G.t<10)}else{$('pico').className='moon';const left=G.queue.length+G.en.filter(e=>!e.dead&&!e.camp).length;$('ptxt').textContent=`${G.night}. gece · ${left} iskelet`;document.body.classList.remove('dusk')}
  const sites=G.blds.filter(b=>!b.done);if(!wallA)$('bhintg').textContent=sites.length&&!h.building&&!h.dead&&!placing?(sites.length===1?'Yarım kalan bir iskele var. Yanında dur, şövalye bitirsin.':`${sites.length} iskele yarım. Yanlarında dur, şövalye bitirsin.`):'';
  drawMini()}
 
@@ -191,4 +200,4 @@ function frame(t){requestAnimationFrame(frame);let dt=Math.min(.05,(t-last)/1000
 function chkRot(){$('rot').classList.toggle('on',isTouch&&innerHeight>innerWidth)}addEventListener('resize',chkRot);chkRot();
 requestAnimationFrame(frame);
 loadAssets(p=>{$('loadb').style.width=(p*100)+'%'}).then(()=>{ready=true;genWorld();$('load').classList.add('hide');$('mbtn').classList.remove('hide');toMenu()}).catch(err=>{$('loadt').textContent='Yüklenemedi: '+err.message;console.error(err)});
-window.__place=(t,x,z)=>{if(!canPlace(x,z))return;const b=placeSite(t,x,z);finishBld(b);return b};window.__sk={get G(){return G},newGame,startGame,step,startPlace,confirmPlace,endPlace,openBuild,inp,pad,META,BT,dawn,startNight,spawnE,flow,D,block,get ready(){return ready},hitE,killE,openBoons};
+window.__place=(t,x,z)=>{if(!canPlace(x,z))return;const b=placeSite(t,x,z);finishBld(b);return b};window.__sk={get G(){return G},planNight,newGame,startGame,step,startPlace,confirmPlace,endPlace,openBuild,inp,pad,META,BT,dawn,startNight,spawnE,flow,D,block,get ready(){return ready},hitE,killE,openBoons};

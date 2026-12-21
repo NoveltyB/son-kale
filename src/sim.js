@@ -136,9 +136,9 @@ function heroUpd(h,dt){if(!h.dead&&!(h.st==='jump'&&h.jy>0))collideHero(h);h.dod
   if(inp.atk&&h.st!=='attack'){if(h.ct<=0)h.ci=0;startAttack(h)}}
  }}
 /* şövalye çarpışması: yarıçaplı daire, köşelerde kayar; katı karenin içine düşerse en yakın boş kareye çıkar */
-const HR=.24;
-function solidT(X,Z,air){if(!inB(X,Z)||X<1||Z<1||X>GW-2||Z>GH-2)return true;const i=idx(X,Z);if(block[i]!==0)return true;const b=G.grid[i];return!!(b&&b.done&&b.t==='wall'&&!air)}
-function collideHero(h,air){for(let it=0;it<2;it++){const X0=Math.floor(h.x),Z0=Math.floor(h.z);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const X=X0+dx,Z=Z0+dz;if(!solidT(X,Z,air)||(!dx&&!dz))continue;const cx=clamp(h.x,X,X+1),cz=clamp(h.z,Z,Z+1),ex=h.x-cx,ez=h.z-cz,d=Math.hypot(ex,ez);if(d<HR&&d>1e-5){h.x+=ex/d*(HR-d);h.z+=ez/d*(HR-d)}}}
+const HR=.24,TRR=.2;
+function solidT(X,Z,air){if(!inB(X,Z)||X<1||Z<1||X>GW-2||Z>GH-2)return true;const i=idx(X,Z);if(block[i]===1)return false;if(block[i]!==0)return true;const b=G.grid[i];return!!(b&&b.done&&b.t==='wall'&&!air)}
+function collideHero(h,air){for(let it=0;it<2;it++){const X0=Math.floor(h.x),Z0=Math.floor(h.z);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const X=X0+dx,Z=Z0+dz;if(inB(X,Z)&&block[idx(X,Z)]===1){/* ağaç, kaya, mezar: kare değil ince gövde, etrafından kayarak geçilir */const ex=h.x-(X+.5),ez=h.z-(Z+.5),d=Math.hypot(ex,ez),m=TRR+HR;if(d<m){if(d<1e-4){h.x+=m;continue}h.x+=ex/d*(m-d);h.z+=ez/d*(m-d)}continue}if(!solidT(X,Z,air)||(!dx&&!dz))continue;const cx=clamp(h.x,X,X+1),cz=clamp(h.z,Z,Z+1),ex=h.x-cx,ez=h.z-cz,d=Math.hypot(ex,ez);if(d<HR&&d>1e-5){h.x+=ex/d*(HR-d);h.z+=ez/d*(HR-d)}}}
  if(solidT(Math.floor(h.x),Math.floor(h.z),air))unstuckHero(h)}
 function unstuckHero(h){const X0=Math.floor(h.x),Z0=Math.floor(h.z);let best=null,bd=1e9;for(let r=1;r<=6&&!best;r++)for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;const X=X0+dx,Z=Z0+dz;if(solidT(X,Z))continue;const cx=clamp(h.x,X+HR,X+1-HR),cz=clamp(h.z,Z+HR,Z+1-HR),d=Math.hypot(cx-h.x,cz-h.z);if(d<bd){bd=d;best=[cx,cz]}}
  if(best){h.x=best[0];h.z=best[1]}else{h.x=CC.x;h.z=CC.z+2.4}}

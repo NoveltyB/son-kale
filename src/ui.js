@@ -149,8 +149,8 @@ function hud(dt){hudT-=dt;if(msgT>0&&(msgT-=dt)<=0)$('msg').classList.remove('on
  drawMini()}
 
 /* ---------- çizim eşitleme ---------- */
-const CL={hs:new THREE.Color(0x9a9080),hn:new THREE.Color(0x34446e),gs:new THREE.Color(0x3a3028),gn:new THREE.Color(0x0a0810),ss:new THREE.Color(0xffc890),sn:new THREE.Color(0x6a7ad0),fs:new THREE.Color(0x3a3440),fn:new THREE.Color(0x07080f)};
-function lights(dark){hemi.color.copy(CL.hs).lerp(CL.hn,dark);hemi.groundColor.copy(CL.gs).lerp(CL.gn,dark);hemi.intensity=2.2-1.4*dark;sun.color.copy(CL.ss).lerp(CL.sn,dark);sun.intensity=3.2-2.5*dark;scene.fog.color.copy(CL.fs).lerp(CL.fn,dark);scene.background.copy(scene.fog.color);
+const CL={hs:new THREE.Color(0x9a9080),hn:new THREE.Color(0x4a5e98),gs:new THREE.Color(0x3a3028),gn:new THREE.Color(0x161c30),ss:new THREE.Color(0xffc890),sn:new THREE.Color(0x8fb0ff),fs:new THREE.Color(0x3a3440),fn:new THREE.Color(0x0e1630)};
+function lights(dark){hemi.color.copy(CL.hs).lerp(CL.hn,dark);hemi.groundColor.copy(CL.gs).lerp(CL.gn,dark);hemi.intensity=2.2-1.1*dark;sun.color.copy(CL.ss).lerp(CL.sn,dark);sun.intensity=3.2-1.6*dark;scene.fog.color.copy(CL.fs).lerp(CL.fn,dark);scene.background.copy(scene.fog.color);
  sun.position.set(camT.x-7,18,camT.z+9);sun.target.position.copy(camT);
  const cand=[{x:CC.x,y:4.6,z:CC.z,c:0xff8a30,i:1.4},{x:CC.x+.7,y:2.1,z:CC.z+1.7,c:0xff9a40,i:.9},{x:CC.x+1.7,y:2.1,z:CC.z+.7,c:0xff9a40,i:.9}];
  if(G){for(const b of G.blds)if(b.done){if(b.t==='brazier')cand.push({x:b.x+.5,y:1.7,z:b.z+.5,c:0xff8a30,i:1.4});else if(b.t==='fire')cand.push({x:b.x+.5,y:2,z:b.z+.5,c:0xff6a20,i:.9});else if(b.t==='storm')cand.push({x:b.x+.5,y:2,z:b.z+.5,c:0xa080ff,i:.8});else if(b.t==='spirit')cand.push({x:b.x+.5,y:1.2,z:b.z+.5,c:0x40ffa0,i:.6});else if(b.t==='altar')cand.push({x:b.x+.5,y:1,z:b.z+.5,c:0xff3040,i:.6});else if(b.t==='mine')cand.push({x:b.x+.5,y:.8,z:b.z+.5,c:0xffc040,i:.4})}
